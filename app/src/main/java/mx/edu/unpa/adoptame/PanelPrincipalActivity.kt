@@ -8,6 +8,9 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import mx.edu.unpa.adoptame.adapter.TipoMascotaAdapter
 import mx.edu.unpa.adoptame.databinding.ActivityPanelPrincipalBinding
@@ -29,7 +32,6 @@ class PanelPrincipalActivity : AppCompatActivity() {
 
         sessionManager = SessionManager(this)
 
-        // Configura el Toolbar con el logo y los íconos de acción (+, menú)
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayShowTitleEnabled(false)
 
@@ -43,14 +45,19 @@ class PanelPrincipalActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_mis_solicitudes -> {
+                startActivity(Intent(this, GestionSolicitudesActivity::class.java))
+                true
+            }
             R.id.action_registrar_mascota -> {
                 startActivity(Intent(this, RegistrarMascotaActivity::class.java))
                 true
             }
             R.id.action_cerrar_sesion -> {
                 sessionManager.clearSession()
-                val intent = Intent(this, MainActivity::class.java)
-                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                val intent = Intent(this, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                }
                 startActivity(intent)
                 true
             }
@@ -72,13 +79,26 @@ class PanelPrincipalActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * FIX (code smell): las llamadas ahora se hacen en paralelo con async/awaitAll,
+     * igual que en ListaMascotasActivity.cargarImagenesParalelo().
+     * Antes eran secuenciales (1 por tipo), ahora todas se lanzan a la vez.
+     */
     private fun configurarRecycler(tipos: List<TipoMascota>) {
-        // Para cada tipo buscamos cuántos animales disponibles hay (en mock o real)
         lifecycleScope.launch {
-            val conteos = tipos.associate { tipo ->
-                val resultMascotas = mascotaRepository.getMascotasDisponibles(tipo.idTipoMascota)
-                val count = if (resultMascotas is Result.Success) resultMascotas.data.size else 0
-                tipo.idTipoMascota to count
+            val conteos = try {
+                coroutineScope {
+                    tipos.map { tipo ->
+                        async {
+                            val result = mascotaRepository.getMascotasDisponibles(tipo.idTipoMascota)
+                            val count = if (result is Result.Success) result.data.size else 0
+                            tipo.idTipoMascota to count
+                        }
+                    }.awaitAll().toMap()
+                }
+            } catch (_: Exception) {
+                // Si falla la carga de conteos, mostramos 0 en todos
+                tipos.associate { it.idTipoMascota to 0 }
             }
 
             val adapter = TipoMascotaAdapter(tipos, conteos) { tipoSeleccionado ->
@@ -88,9 +108,7 @@ class PanelPrincipalActivity : AppCompatActivity() {
                 startActivity(intent)
             }
 
-            binding.recyclerGridMascota.layoutManager = GridLayoutManager(
-                this@PanelPrincipalActivity, 2
-            )
+            binding.recyclerGridMascota.layoutManager = GridLayoutManager(this@PanelPrincipalActivity, 2)
             binding.recyclerGridMascota.adapter = adapter
         }
     }

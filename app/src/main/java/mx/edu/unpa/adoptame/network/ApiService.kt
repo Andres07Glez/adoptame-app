@@ -5,78 +5,49 @@ import mx.edu.unpa.adoptame.model.Mascota
 import mx.edu.unpa.adoptame.model.SolicitudAdopcion
 import mx.edu.unpa.adoptame.model.TipoMascota
 import mx.edu.unpa.adoptame.model.Usuario
+import mx.edu.unpa.adoptame.model.request.AdopcionRequest
+import mx.edu.unpa.adoptame.model.request.EstadoSolicitudRequest
 import mx.edu.unpa.adoptame.model.request.LoginRequest
 import mx.edu.unpa.adoptame.model.request.RegistrarMascotaRequest
 import mx.edu.unpa.adoptame.model.request.RegistrarRequest
 import mx.edu.unpa.adoptame.model.request.SolicitudRequest
+import mx.edu.unpa.adoptame.model.response.AdopcionResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.*
 
-/**
- * Declara todos los endpoints.
- * Los paths son suposiciones lógicas — ajústalos cuando tengas la documentación real.
- *
- * NOTA: Todos los métodos son `suspend` para usarse con coroutines.
- */
 interface ApiService {
 
     // ─── /api/usuarios ────────────────────────────────────────────────────────
 
-    /** POST /api/usuarios/registro → UsuarioResponseDTO */
     @POST("usuarios/registro")
-    suspend fun registrar(
-        @Body request: RegistrarRequest
-    ): Response<Usuario>
+    suspend fun registrar(@Body request: RegistrarRequest): Response<Usuario>
 
-    /** POST /api/usuarios/login → UsuarioResponseDTO (sin token) */
     @POST("usuarios/login")
-    suspend fun login(
-        @Body request: LoginRequest
-    ): Response<Usuario>
+    suspend fun login(@Body request: LoginRequest): Response<Usuario>
 
     // ─── /api/tipos-mascota ───────────────────────────────────────────────────
 
-    /** GET /api/tipos-mascota → List<CatTipoMascotaResponseDTO> */
     @GET("tipos-mascota")
     suspend fun getTiposMascota(): Response<List<TipoMascota>>
 
     // ─── /api/mascotas ────────────────────────────────────────────────────────
 
-    /**
-     * GET /api/mascotas/disponibles → List<MascotaResponseDTO>
-     * Retorna TODAS las disponibles. El filtro por tipo se hace en el cliente.
-     */
     @GET("mascotas/disponibles")
     suspend fun getMascotasDisponibles(): Response<List<Mascota>>
 
-    /** GET /api/mascotas/{id} → MascotaResponseDTO */
     @GET("mascotas/{id}")
-    suspend fun getMascotaById(
-        @Path("id") idMascota: Int
-    ): Response<Mascota>
+    suspend fun getMascotaById(@Path("id") idMascota: Int): Response<Mascota>
 
-    /** POST /api/mascotas → MascotaResponseDTO */
     @POST("mascotas")
-    suspend fun registrarMascota(
-        @Body request: RegistrarMascotaRequest
-    ): Response<Mascota>
+    suspend fun registrarMascota(@Body request: RegistrarMascotaRequest): Response<Mascota>
 
     // ─── /api/imagenes-mascota ────────────────────────────────────────────────
 
-    /**
-     * GET /api/imagenes-mascota/mascota/{idMascota} → List<ImagenMascotaResponseDTO>
-     */
     @GET("imagenes-mascota/mascota/{idMascota}")
-    suspend fun getImagenesMascota(
-        @Path("idMascota") idMascota: Int
-    ): Response<List<ImagenMascota>>
+    suspend fun getImagenesMascota(@Path("idMascota") idMascota: Int): Response<List<ImagenMascota>>
 
-    /**
-     * POST /api/imagenes-mascota → multipart/form-data
-     * Params: idMascota, imagenPrincipal (opcional), archivo (MultipartFile)
-     */
     @Multipart
     @POST("imagenes-mascota")
     suspend fun subirImagen(
@@ -87,16 +58,52 @@ interface ApiService {
 
     // ─── /api/solicitudes ────────────────────────────────────────────────────
 
-    /** POST /api/solicitudes → SolicitudAdopcionResponseDTO */
+    /** Crea una nueva solicitud (adoptante → mascota). */
     @POST("solicitudes")
-    suspend fun crearSolicitud(
-        @Body request: SolicitudRequest
-    ): Response<SolicitudAdopcion>
+    suspend fun crearSolicitud(@Body request: SolicitudRequest): Response<SolicitudAdopcion>
 
-    /** GET /api/solicitudes/usuario/{idUsuario} */
+    /** Solicitudes que YO envié como posible adoptante. */
     @GET("solicitudes/usuario/{idUsuario}")
     suspend fun getMisSolicitudes(
         @Path("idUsuario") idUsuario: Int
     ): Response<List<SolicitudAdopcion>>
-}
 
+    /**
+     * Solicitudes RECIBIDAS para las mascotas que yo doné.
+     * Endpoint a implementar en el backend:
+     *   GET /api/solicitudes/donador/{idUsuario}
+     *   → JOIN SolicitudAdopcion ⟵ Mascota WHERE Mascota.idUsuarioDonador = idUsuario
+     */
+    @GET("solicitudes/donador/{idUsuario}")
+    suspend fun getSolicitudesRecibidas(
+        @Path("idUsuario") idUsuario: Int
+    ): Response<List<SolicitudAdopcion>>
+
+    /**
+     * Cambia el estado de una solicitud (PENDIENTE → APROBADA | RECHAZADA).
+     * Úsalo directamente solo para RECHAZADA.
+     * Para APROBADA, llama a registrarAdopcion que hace la transacción completa.
+     */
+    @PATCH("solicitudes/{idSolicitud}/estado")
+    suspend fun cambiarEstadoSolicitud(
+        @Path("idSolicitud") idSolicitud: Int,
+        @Body request: EstadoSolicitudRequest
+    ): Response<SolicitudAdopcion>
+
+    // ─── /api/adopciones ─────────────────────────────────────────────────────
+
+    /**
+     * Concreta la adopción. El backend debe hacer en una sola transacción:
+     *  1. Crear registro en Adopcion
+     *  2. SolicitudAdopcion.estadoSolicitud = APROBADA
+     *  3. Mascota.estadoAdopcion = ADOPTADO
+     *  4. (Opcional) Rechazar las demás solicitudes PENDIENTE de esa mascota
+     */
+    @POST("adopciones")
+    suspend fun registrarAdopcion(@Body request: AdopcionRequest): Response<AdopcionResponse>
+
+    @GET("adopciones/usuario/{idUsuario}")
+    suspend fun getMisAdopciones(
+        @Path("idUsuario") idUsuario: Int
+    ): Response<List<AdopcionResponse>>
+}
