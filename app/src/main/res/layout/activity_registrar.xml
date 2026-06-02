@@ -134,6 +134,53 @@
                     android:inputType="textPersonName|textCapWords"
                     android:paddingStart="18dp"
                     android:paddingEnd="18dp"/>
+                <TextView
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/text_primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:text="Apellido materno (Opcional)"/>
+
+                <EditText
+                    android:textSize="15sp"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_hint"
+                    android:id="@+id/txtApellidoMaterno"
+                    android:background="@drawable/ic_input_background"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:layout_marginTop="8dp"
+                    android:hint="Ej. López"
+                    android:singleLine="true"
+                    android:inputType="textPersonName|textCapWords"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"/>
+
+                <TextView
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/text_primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:text="Teléfono (Opcional)"/>
+
+                <EditText
+                    android:textSize="15sp"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_hint"
+                    android:id="@+id/txtTelefono"
+                    android:background="@drawable/ic_input_background"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:layout_marginTop="8dp"
+                    android:hint="Ej. 5512345678"
+                    android:singleLine="true"
+                    android:inputType="phone"
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"/>
 
                 <TextView
                     android:textSize="15sp"

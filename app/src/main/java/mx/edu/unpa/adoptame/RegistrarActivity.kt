@@ -35,6 +35,8 @@ class RegistrarActivity : AppCompatActivity() {
         val email           = binding.txtCorreo.text.toString().trim()
         val password        = binding.txtContrasenna.text.toString().trim()
         val passwordConfirm = binding.txtContrasenna2.text.toString().trim()
+        val apellidoMaterno = binding.txtApellidoMaterno.text.toString().trim().takeIf { it.isNotEmpty() }
+        val telefono        = binding.txtTelefono.text.toString().trim().takeIf { it.isNotEmpty() }
 
         if (!validateForm(nombre, apellidoPaterno, email, password, passwordConfirm)) return
 
@@ -43,10 +45,10 @@ class RegistrarActivity : AppCompatActivity() {
         val request = RegistrarRequest(
             nombre          = nombre,
             apellidoPaterno = apellidoPaterno,
-            apellidoMaterno = null,
+            apellidoMaterno = apellidoMaterno,
             email           = email,
             password        = password,
-            telefono        = null
+            telefono        = telefono
         )
 
         lifecycleScope.launch {
@@ -86,9 +88,11 @@ class RegistrarActivity : AppCompatActivity() {
             binding.txtApellidoPaterno.error = "El apellido paterno es requerido"
             binding.txtApellidoPaterno.requestFocus(); return false
         }
-        if (email.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            binding.txtCorreo.error = "Ingresa un correo válido"
-            binding.txtCorreo.requestFocus(); return false
+        // Reemplaza tu bloque de validación de email actual por este:
+        if (email.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(email).matches() || !email.endsWith("@gmail.com")) {
+            binding.txtCorreo.error = "Ingresa un correo @gmail.com válido"
+            binding.txtCorreo.requestFocus()
+            return false
         }
         if (password.length < 6) {
             binding.txtContrasenna.error = "Mínimo 6 caracteres"
@@ -106,6 +110,8 @@ class RegistrarActivity : AppCompatActivity() {
         binding.btnCrear.text                    = if (loading) "Creando cuenta..." else "Crear cuenta"
         binding.txtNombre.isEnabled              = !loading
         binding.txtApellidoPaterno.isEnabled     = !loading
+        binding.txtApellidoMaterno.isEnabled = !loading
+        binding.txtTelefono.isEnabled        = !loading
         binding.txtCorreo.isEnabled              = !loading
         binding.txtContrasenna.isEnabled         = !loading
         binding.txtContrasenna2.isEnabled        = !loading
