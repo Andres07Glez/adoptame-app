@@ -5,6 +5,7 @@ import mx.edu.unpa.adoptame.model.Mascota
 import mx.edu.unpa.adoptame.model.SolicitudAdopcion
 import mx.edu.unpa.adoptame.model.TipoMascota
 import mx.edu.unpa.adoptame.model.Usuario
+import mx.edu.unpa.adoptame.model.request.ActualizarPerfilRequest
 import mx.edu.unpa.adoptame.model.request.AdopcionRequest
 import mx.edu.unpa.adoptame.model.request.EstadoSolicitudRequest
 import mx.edu.unpa.adoptame.model.request.LoginRequest
@@ -12,6 +13,7 @@ import mx.edu.unpa.adoptame.model.request.RegistrarMascotaRequest
 import mx.edu.unpa.adoptame.model.request.RegistrarRequest
 import mx.edu.unpa.adoptame.model.request.SolicitudRequest
 import mx.edu.unpa.adoptame.model.response.AdopcionResponse
+import mx.edu.unpa.adoptame.model.response.FotoPerfilResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
@@ -106,4 +108,32 @@ interface ApiService {
     suspend fun getMisAdopciones(
         @Path("idUsuario") idUsuario: Int
     ): Response<List<AdopcionResponse>>
+    /** Obtiene los datos completos de un usuario por ID. */
+    @GET("usuarios/{id}")
+    suspend fun getUsuario(
+        @Path("id") idUsuario: Int
+    ): Response<Usuario>
+
+    /** Actualiza nombre, apellidos, teléfono y urlFotoPerfil. */
+    @PUT("usuarios/{id}")
+    suspend fun actualizarPerfil(
+        @Path("id")  idUsuario: Int,
+        @Body        request: ActualizarPerfilRequest
+    ): Response<Usuario>
+
+    /**
+     * Sube la foto de perfil como multipart.
+     * El backend guarda el archivo y retorna la URL pública en FotoPerfilResponse.
+     *
+     * Contrato esperado del backend:
+     *   POST /api/usuarios/{id}/foto
+     *   @RequestPart archivo: MultipartFile
+     *   → { "urlFotoPerfil": "https://..." }
+     */
+    @Multipart
+    @POST("usuarios/{id}/foto")
+    suspend fun subirFotoPerfil(
+        @Path("id")  idUsuario: Int,
+        @Part        archivo: MultipartBody.Part
+    ): Response<FotoPerfilResponse>
 }

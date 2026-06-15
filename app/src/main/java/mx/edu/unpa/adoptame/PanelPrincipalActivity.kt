@@ -8,6 +8,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.bitmap.CircleCrop
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -15,9 +17,11 @@ import kotlinx.coroutines.launch
 import mx.edu.unpa.adoptame.adapter.TipoMascotaAdapter
 import mx.edu.unpa.adoptame.databinding.ActivityPanelPrincipalBinding
 import mx.edu.unpa.adoptame.model.TipoMascota
+import mx.edu.unpa.adoptame.network.NetworkConfig
 import mx.edu.unpa.adoptame.repository.MascotaRepository
 import mx.edu.unpa.adoptame.session.SessionManager
 import mx.edu.unpa.adoptame.util.Result
+import mx.edu.unpa.adoptame.util.UrlHelper
 
 class PanelPrincipalActivity : AppCompatActivity() {
 
@@ -35,7 +39,17 @@ class PanelPrincipalActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayShowTitleEnabled(false)
 
+        configurarAvatarToolbar()
         cargarTiposMascota()
+    }
+
+    /**
+     * onResume: recargamos el avatar por si el usuario regresa de
+     * EditarPerfilActivity habiendo cambiado su foto.
+     */
+    override fun onResume() {
+        super.onResume()
+        configurarAvatarToolbar()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -65,6 +79,29 @@ class PanelPrincipalActivity : AppCompatActivity() {
         }
     }
 
+    // ── Avatar ────────────────────────────────────────────────────────────────
+
+    /**
+     * Carga la foto de perfil desde la URL en caché (SessionManager).
+     * Si no hay URL, Glide muestra el placeholder automáticamente.
+     *
+     * El click navega a EditarPerfilActivity.
+     */
+    private fun configurarAvatarToolbar() {
+        Glide.with(this)
+            .load(UrlHelper.fotoPerfilUrl(sessionManager.getUserFotoUrl()))
+            .transform(CircleCrop())
+            .placeholder(R.drawable.ic_avatar_placeholder)
+            .error(R.drawable.ic_avatar_placeholder)
+            .into(binding.imgAvatarToolbar)
+
+        binding.imgAvatarToolbar.setOnClickListener {
+            startActivity(Intent(this, EditarPerfilActivity::class.java))
+        }
+    }
+
+    // ── Tipos de mascota ──────────────────────────────────────────────────────
+
     private fun cargarTiposMascota() {
         lifecycleScope.launch {
             when (val result = mascotaRepository.getTiposMascota()) {
@@ -80,8 +117,7 @@ class PanelPrincipalActivity : AppCompatActivity() {
     }
 
     /**
-     * FIX (code smell): las llamadas ahora se hacen en paralelo con async/awaitAll,
-     * igual que en ListaMascotasActivity.cargarImagenesParalelo().
+     * FIX (code smell): las llamadas ahora se hacen en paralelo con async/awaitAll.
      * Antes eran secuenciales (1 por tipo), ahora todas se lanzan a la vez.
      */
     private fun configurarRecycler(tipos: List<TipoMascota>) {
@@ -91,13 +127,12 @@ class PanelPrincipalActivity : AppCompatActivity() {
                     tipos.map { tipo ->
                         async {
                             val result = mascotaRepository.getMascotasDisponibles(tipo.idTipoMascota)
-                            val count = if (result is Result.Success) result.data.size else 0
+                            val count  = if (result is Result.Success) result.data.size else 0
                             tipo.idTipoMascota to count
                         }
                     }.awaitAll().toMap()
                 }
             } catch (_: Exception) {
-                // Si falla la carga de conteos, mostramos 0 en todos
                 tipos.associate { it.idTipoMascota to 0 }
             }
 
@@ -108,7 +143,8 @@ class PanelPrincipalActivity : AppCompatActivity() {
                 startActivity(intent)
             }
 
-            binding.recyclerGridMascota.layoutManager = GridLayoutManager(this@PanelPrincipalActivity, 2)
+            binding.recyclerGridMascota.layoutManager =
+                GridLayoutManager(this@PanelPrincipalActivity, 2)
             binding.recyclerGridMascota.adapter = adapter
         }
     }
